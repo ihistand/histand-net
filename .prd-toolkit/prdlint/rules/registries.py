@@ -8,11 +8,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..errorreplay import malformed_one_test, malformed_one_test_argument
 from ..findings import Finding
 from ..markdown import sections, tables
 from ..model import DRIFT_CHECKS, Prd, gate_of, production_envs, repo_root
 from ..packs import installed_plugins
 from ..registry import rule
+from ..standardsrun import MODES, files_mode
 
 STANDARDS_DECISIONS = {"enforced", "declined", "proposed"}
 SKILLS_DECISIONS = {"required", "recommended", "declined", "proposed"}
@@ -58,6 +60,7 @@ class StandardsRow:
     command: str
     decision: str
     line: int
+    mode: str = "appended"  # the files mode as written in the cell (AC-264.1); standardsrun.run_mode says how it runs
 
 
 def standards_rows(prd: Prd) -> list[StandardsRow]:
@@ -67,7 +70,7 @@ def standards_rows(prd: Prd) -> list[StandardsRow]:
         cells = [c.strip() for c in r.cells] + [""] * 5
         m = re.search(r"`([^`]*)`", cells[1])
         rows.append(StandardsRow(cells[0].replace("`", "").strip(), m.group(1).strip() if m else "",
-                                 cells[4].strip("`").strip(), r.line))
+                                 cells[4].strip("`").strip(), r.line, files_mode(cells[1])))
     return rows
 
 
@@ -89,6 +92,9 @@ def registries(prd: Prd) -> Iterator[Finding]:
                 yield Finding("prd.md", r.line, "registries", f"enforced standards row has no linter command ('{cells[1]}'); put it in backticks")
             elif not ci and shutil.which(cmd) is None:  # --ci skips only the on-PATH lookup
                 yield Finding("prd.md", r.line, "registries", f"enforced linter command '{cmd}' is not on PATH")
+            mode = files_mode(cells[1])
+            if mode not in MODES:  # a CI run as well as outside one (AC-133.5)
+                yield Finding("prd.md", r.line, "registries", f"standards files mode '{mode}' is not one of {', '.join(MODES)}")
     root = None
     for r in _registry_rows(prd, 6):
         cells = [c.strip() for c in r.cells] + [""] * 3
@@ -233,12 +239,20 @@ def production_gate(prd: Prd) -> Iterator[Finding]:
                           f"step {steps[i].number} deploys {env} with no human step at or just before it")
 
 
-@rule("runbook-tests", description="Checks that each level a runbook tests step names is in testing.md Levels with Gate deploy and a Harness command, and that each Timeout cell is a whole number of seconds of at least 1. Add or fix the level's row, or name a deploy-gate level.")
+@rule("runbook-tests", description="Checks that each level a runbook tests step names is in testing.md Levels with Gate deploy and a Harness command, that each Timeout cell is a whole number of seconds of at least 1, and that each One test cell is one simple command in backticks. Add or fix the level's row, or name a deploy-gate level.")
 def runbook_tests(prd: Prd) -> Iterator[Finding]:
     for level, cell in prd.testing.timeouts.items():
         if cell and not (re.fullmatch(r"[0-9]+", cell) and int(cell) >= 1):
             yield Finding("testing.md", prd.testing.levels.get(level, 0), "runbook-tests",
                           f"level '{level}': Timeout '{cell}' is not a whole number of seconds of at least 1")
+    for level, cell in prd.testing.one_tests.items():  # FR-075
+        if malformed_one_test(cell):
+            yield Finding("testing.md", prd.testing.levels.get(level, 0), "runbook-tests",
+                          f"level '{level}': One test '{cell.strip()}' is not one simple command in backticks")
+    for level, cell in prd.testing.one_test_args.items():  # FR-353
+        if malformed_one_test_argument(cell):
+            yield Finding("testing.md", prd.testing.levels.get(level, 0), "runbook-tests",
+                          f"level '{level}': One test argument '{cell.strip()}' is not path or name")
     for s in prd.operations.steps:
         for level in s.tests or []:
             line = s.labels["Run"][1]
@@ -255,9 +269,7 @@ def runbook_tests(prd: Prd) -> Iterator[Finding]:
 @rule("drift-rows", description="Checks that each Drift row's Check is version or config, and that a config row has contracts/config.yaml. Use one of the two checks, or add the config contract.")
 def drift_rows(prd: Prd) -> Iterator[Finding]:
     for d in prd.operations.drift:
-        if d.check == "schema":
-            yield Finding("operations.md", d.line, "drift-rows", "check 'schema': schema drift arrives in prd-toolkit 0.6")
-        elif d.check not in DRIFT_CHECKS:
+        if d.check not in DRIFT_CHECKS:
             yield Finding("operations.md", d.line, "drift-rows", f"check '{d.check}' is not version or config")
         elif d.check == "config" and not (prd.root / "contracts/config.yaml").is_file():
             yield Finding("operations.md", d.line, "drift-rows", "a config drift row needs contracts/config.yaml")

@@ -114,10 +114,11 @@ def _normalized_prd_md(prd: model.Prd, drop_lines: re.Pattern = _FM_DROP) -> str
     return "\n".join(ln for n, ln in enumerate(lines, 1) if n not in drop)
 
 
-def digest(prd_root: Path) -> str:
-    """SHA-256 hex over the PRD folder's files in sorted relative-path order (`path\\0content\\0`), prd.md normalized."""
+def digest(prd_root: Path, prd: model.Prd | None = None) -> str:
+    """SHA-256 hex over the PRD folder's files in sorted relative-path order (`path\\0content\\0`), prd.md normalized.
+    `prd` is the folder's PRD when the caller has loaded it already; else it is loaded here."""
     root = Path(prd_root).resolve()
-    prd = model.load(root)
+    prd = model.load(root) if prd is None else prd
     h = hashlib.sha256()
     rels = {p.relative_to(root).as_posix(): p for p in _listed(root)}
     for rel in sorted(r for r in rels if not _skipped(r)):
@@ -598,7 +599,7 @@ def _id_order(id_: str) -> tuple:
     return (_ID_RANK[kind], *(int(g) for g in m.groups()[1:] if g and g.isdigit()))
 
 
-_CITED_BLOCK = re.compile(r"\b((?:UJ|FR|NFR)-\d{3})\b|\bAC-(\d{3})\.\d+\b")
+_CITED_BLOCK = re.compile(r"\b(UJ-\d{2}|(?:FR|NFR)-\d{3})\b|\bAC-(\d{3})\.\d+\b")
 
 
 def _contract_ids(prd: model.Prd, file: str, name: str, items: dict[str, dict[str, str]] | None = None, also: model.Prd | None = None) -> list[str]:
@@ -706,7 +707,7 @@ def _write_prd_md(path: Path, version: str, today: str, row: str, index_rows: li
     if log is None:
         raise ChangeError("§14 has no changelog table")
     last = log.rows[-1] if log.rows else None
-    if last is not None and len(last.cells) > 2 and last.cells[0] == version and last.cells[2].endswith("; pending"):
+    if last is not None and len(last.cells) > 2 and last.cells[2].endswith("; pending"):
         lines[last.line - 1] = row
     elif last is not None:
         lines.insert(last.line, row)
@@ -880,6 +881,9 @@ def lift(repo_root: Path, prd_root: Path, name: str, version: str, source: str |
         raise ChangeError(f"pack {name} {version} comes from more than one source: {', '.join(p.source for p in hits)}; "
                           "name one with --source <source>")
     chosen = hits[0]
+    if not chosen.contract_types:
+        raise ChangeError(f"pack {name} {version} declares no contract type; "
+                          "a lift moves a PRD onto a pack that declares its custom types")
     rows = custom_rows(prd)
     for ct in chosen.contract_types:
         mine = [r for r in rows if cell(r.cells[0]) == ct["type"]]
