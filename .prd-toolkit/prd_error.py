@@ -3,9 +3,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["pyyaml>=6.0", "sqlglot>=25", "openapi-spec-validator>=0.7"]
 # ///
-"""The errors.md ledger: new, list, propose, confirm, resolve, url, check. Exit 0 done, 1 refused, 2 usage, dependency or internal error."""
+"""The errors.md ledger: new, list, propose, confirm, reopen, resolve, url, check. Exit 0 done, 1 refused, 2 usage, dependency or internal error."""
 import argparse
 import os
+import re
+import signal
 import sys
 from collections import Counter
 from datetime import date
@@ -18,7 +20,7 @@ from prdlint import deps  # noqa: E402
 for _module, _package in (("yaml", "pyyaml"), ("sqlglot", "sqlglot"), ("openapi_spec_validator", "openapi-spec-validator")):
     deps.require(_module, _package)
 
-from prdlint import deploy, errors, model, registry, trace  # noqa: E402
+from prdlint import deploy, errorreopen, errorreplay, errors, interface, model, registry, trace  # noqa: E402
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -46,19 +48,31 @@ def _parser() -> argparse.ArgumentParser:
     c = cmd("propose")
     c.add_argument("--class", dest="cls", required=True)
     c.add_argument("--diagnosis", required=True)
+    c.add_argument("--explanation", help="the proposed class in plain words for the owner: the line Explanation: <x>")
     c.add_argument("--recurrence")
     c.add_argument("--touches", default="")
     c = cmd("confirm")
     c.add_argument("--reply", required=True)
     c.add_argument("--class", dest="cls")
+    c = cmd("reopen")
+    c.add_argument("--reason", required=True, help="why the confirmation is taken back")
     c = cmd("resolve")
     c.add_argument("--t")
     c.add_argument("--version")
     c.add_argument("--commit")
     c.add_argument("--run")
     c.add_argument("--not-a-defect", dest="not_a_defect")
+    c.add_argument("--red-run", dest="red_run", help="the test id the level's One test command takes; with --commit and --level only")
+    c.add_argument("--level", help="a build-gate level of testing.md Levels with a One test command; with --red-run only")
+    c.add_argument("--ci-run", dest="ci_run",
+                   help="the address of a green forge CI run, for an environment or standard entry; with --version only")
+    c.add_argument("--trace", action="store_true",
+                   help="a fix proven by trace, the commit of a removal round, for a code bug; with --commit and --version only")
     c = cmd("url")
     c.add_argument("address", help="the entry's URL, or - to remove its URL: line")
+    c = cmd("replay")
+    c.add_argument("--timeout", help="seconds for every run, a whole number of at least 1")
+    interface.add_flags(c)
     return p
 
 
@@ -83,11 +97,19 @@ def _run(args: argparse.Namespace, prd: model.Prd, today: date) -> list[str]:
         return errors.list_lines(prd, args.open)
     if args.cmd == "propose":
         touches = errors.parse_touches(args.touches)
-        errors.propose(prd, args.eid, args.cls, args.diagnosis, args.recurrence, touches)
+        errors.propose(prd, args.eid, args.cls, args.diagnosis, args.recurrence, touches, args.explanation)
+    elif args.cmd == "reopen":  # FR-251
+        errorreopen.reopen(prd, args.eid, args.reason, today)
     elif args.cmd == "confirm":
         errors.confirm(prd, args.eid, args.reply, today, args.cls)
     elif args.cmd == "url":
         errors.set_url(prd, args.eid, args.address)
+    elif args.trace:  # FR-322: trace_refusals has passed
+        errorreplay.write_trace(prd, args.eid, args.commit, args.version)
+    elif args.red_run is not None:  # FR-080: red_run_refusals has passed
+        errorreplay.write_red_run(prd, args.eid, args.commit, args.red_run, args.level)
+    elif args.ci_run is not None:  # FR-081: _ci_run_usage has passed
+        errors.resolve_ci_run(prd, args.eid, args.ci_run, args.version)
     else:
         level = _level(prd, args.t) if args.t and not args.run and args.not_a_defect is None else None
         errors.resolve(prd, args.eid, t=args.t, level=level, version=args.version or "", commit=args.commit,
@@ -155,16 +177,138 @@ def _glue_touches(argv: list[str]) -> list[str]:
     return out
 
 
-def main(argv: list[str], today: date | None = None) -> int:
-    argv = _glue_touches(argv)
+RED_RUN_FLAGS = "--red-run takes --commit and --level, and no --t, --version, --run or --not-a-defect"
+
+
+def _red_run_usage(args: argparse.Namespace) -> str | None:
+    """AC-080.2 and AC-080.3: the flags `resolve --red-run` takes, and its commit's form."""
+    if args.red_run is None and args.level is None:
+        return None
+    if args.red_run is None or args.level is None or args.commit is None \
+            or any(v is not None for v in (args.t, args.version, args.run, args.not_a_defect)):
+        return RED_RUN_FLAGS
+    if not errors._COMMIT.fullmatch(args.commit):
+        return f"commit must be 7 to 40 lowercase hex digits; got '{args.commit}'"
+    return None
+
+
+CI_RUN_FLAGS = "--ci-run takes --version, and no --t, --commit, --run, --red-run, --level or --not-a-defect"
+
+
+def _ci_run_usage(args: argparse.Namespace) -> str | None:
+    """AC-081.7: the flags `resolve --ci-run` takes, then its address's form, then its version's."""
+    if args.version is None or any(v is not None for v in (args.t, args.commit, args.run, args.red_run, args.level,
+                                                           args.not_a_defect)):
+        return CI_RUN_FLAGS
+    if not errors.CI_URL.fullmatch(args.ci_run):
+        return f"--ci-run must start with http:// or https:// and hold no white space; got '{args.ci_run}'"
+    if not errors.CI_VERSION.fullmatch(args.version):
+        return f"version must be X.Y.Z; got '{args.version}'"
+    return None
+
+
+TRACE_FLAGS = "--trace takes --commit and --version, and no --t, --run, --red-run, --level, --ci-run or --not-a-defect"
+
+
+def _trace_usage(args: argparse.Namespace) -> str | None:
+    """AC-322.2: the flags `resolve --trace` takes, then its commit's form, then its version's."""
+    if args.commit is None or args.version is None or any(
+            v is not None for v in (args.t, args.run, args.red_run, args.level, args.ci_run, args.not_a_defect)):
+        return TRACE_FLAGS
+    if not errors._COMMIT.fullmatch(args.commit):
+        return f"commit must be 7 to 40 lowercase hex digits; got '{args.commit}'"
+    if not errors.CI_VERSION.fullmatch(args.version):
+        return f"version must be X.Y.Z; got '{args.version}'"
+    return None
+
+
+def _resolve_usage(args: argparse.Namespace) -> str | None:
+    """A `resolve` usage error: AC-080.2's flag mix first, then, with --ci-run, AC-081.7, then, with --trace, AC-322.2,
+    else AC-080.3."""
+    usage = _red_run_usage(args)
+    if usage == RED_RUN_FLAGS:
+        return usage
+    if args.ci_run is not None:
+        ci = _ci_run_usage(args)
+        if ci or not args.trace:
+            return ci
+    if args.trace:
+        return _trace_usage(args)
+    return usage
+
+
+def _replay(argv: list[str]) -> int:
+    """`replay` (FR-076 to FR-079): the proof, a skip or the findings; --json through prdlint/interface.py."""
+    argv, asked = interface.split_argv(argv)
     try:
         args = _parser().parse_args(argv)
     except SystemExit as e:
         return 0 if e.code in (0, None) else 2
+    bad = interface.check_version(asked)
+    if bad:
+        print(f"prd_error: {bad}", file=sys.stderr)
+        return 2
+    if args.timeout is not None and not (re.fullmatch(r"[0-9]+", args.timeout) and int(args.timeout) >= 1):
+        print("prd_error: --timeout must be a whole number of seconds of at least 1", file=sys.stderr)
+        return 2
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # AC-079.4, even when started with SIGINT ignored
+    try:
+        prd = model.load(Path(args.prd_dir))
+        rep = errorreplay.replay(prd, model.repo_root(prd.root), args.eid, int(args.timeout) if args.timeout else None)
+    except KeyboardInterrupt:
+        return 130
+    except model.NotAPrd as e:
+        print(f"prd_error: {e}", file=sys.stderr)
+        return 2
+    except deploy.Refused as e:
+        for reason in e.reasons:
+            print(f"refused: {reason}", file=sys.stderr)
+        return 1
+    except Exception as e:
+        print(f"prd_error: internal error: {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        sys.stdout.write(interface.dump(errorreplay.KIND, rep.payload()))
+    else:
+        for line in rep.lines():
+            print(line)
+    return 1 if rep.outcome == "findings" else 0
+
+
+def main(argv: list[str], today: date | None = None) -> int:
+    argv = _glue_touches(argv)
+    if next((a for a in argv if not a.startswith("-")), None) == "replay":
+        if "--interface" in argv:  # AC-078.13: whatever other arguments are given, no folder read
+            print(interface.INTERFACE)
+            return 0
+        return interface.run(_replay, errorreplay.KIND, argv)
+    try:
+        args = _parser().parse_args(argv)
+    except SystemExit as e:
+        return 0 if e.code in (0, None) else 2
+    if args.cmd == "resolve":
+        usage = _resolve_usage(args)
+        if usage:
+            print(f"prd_error: {usage}", file=sys.stderr)
+            return 2
     try:
         prd = model.load(Path(args.prd_dir))
         today = today or date.today()
+        if args.cmd == "resolve" and args.red_run is not None:  # FR-080: refuse, or replay, before the guarded write
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+            refusals = errorreplay.red_run_refusals(prd, model.repo_root(prd.root), args.eid, args.commit, args.red_run, args.level)
+            if refusals:
+                raise deploy.Refused(refusals)
+        if args.cmd == "resolve" and args.trace:  # FR-322: refuse, or replay, before the guarded write
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+            refusals = errorreplay.trace_refusals(prd, model.repo_root(prd.root), args.eid, args.commit, args.version)
+            if refusals:
+                raise deploy.Refused(refusals)
         out = _run(args, prd, today) if args.cmd in ("check", "list") else _guarded_write(args, prd, today)
+    except KeyboardInterrupt:
+        if args.cmd == "resolve" and (args.red_run is not None or args.trace):  # FR-079: its replay's clones are gone
+            return 130
+        raise
     except (model.NotAPrd, ValueError, trace.BadRange) as e:
         print(f"prd_error: {e}", file=sys.stderr)
         return 2

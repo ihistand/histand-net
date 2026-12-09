@@ -13,7 +13,8 @@ import yaml
 from .yamlload import _Loader
 
 from .model import Prd
-from .trace import BadRange, cited_tids, citations
+from .testerpaths import roots_of, tester_tids
+from .trace import BadRange, citations
 
 RESULT = re.compile(r"^(T-\d{3}\.\d+): (pass|fail: .+|known-failing E-\d+)$")
 _LINE_TID = re.compile(r"^(T-\d{3}\.\d+)\b")
@@ -67,10 +68,10 @@ def _first_line(text: str) -> str:
 
 def plugin_dir(repo_root: Path, rev: str) -> str | None:
     """The one directory at `rev` holding the prd-toolkit plugin (its plugin.json and scripts/prd_hooks.py); None for zero or several."""
-    p = _git(repo_root, "ls-tree", "-r", "--name-only", rev)
+    p = _git(repo_root, "ls-tree", "-r", "-z", "--name-only", rev)  # -z: names unquoted, so a non-ASCII folder is found
     if p.returncode != 0:
         raise ToolError(f"git ls-tree {rev}: {_first_line(p.stderr)}")
-    names = set(p.stdout.split("\n"))
+    names = set(filter(None, p.stdout.split("\0")))
     found = []
     for name in sorted(names):
         if name != MANIFEST and not name.endswith("/" + MANIFEST):
@@ -140,6 +141,7 @@ def diff_findings(prd: Prd, repo_root: Path, rng: str) -> list[str]:
         i += 1 + n
     prefix = Path(os.path.relpath(prd.root.resolve(), repo_root.resolve())).as_posix()
     levels = {tc.id: tc.data.get("level") for tc in prd.test_cases}
+    roots = roots_of(prd)
     findings: list[str] = []
     vendored: list[str] = []
     for path in dict.fromkeys(paths):
@@ -149,12 +151,8 @@ def diff_findings(prd: Prd, repo_root: Path, rng: str) -> list[str]:
         if path == ".prd-toolkit" or path.startswith(".prd-toolkit/"):
             vendored.append(path)
             continue
-        cited: dict[str, None] = {}
-        for rev in (base, head):
-            for tid in cited_tids(_show(repo_root, rev, path)):
-                cited[tid] = None
-        # a T-id with no test case is treated as non-unit: a tester owns anything not proven unit
-        non_unit = [t for t in cited if levels.get(t) != "unit"]
+        # only a path under a test root is a tester's test; its text is read at the base, then at the head
+        non_unit = tester_tids(path, (_show(repo_root, rev, path) for rev in (base, head)), levels, roots)
         if non_unit:
             findings.append(f"{path} cites {', '.join(non_unit)}, a tester's test: the builder may not edit it")
     if vendored:
@@ -185,7 +183,8 @@ def sources_findings(repo_root: Path, rng: str, text: str) -> list[str]:
 
     def hunks_of(path: str) -> list[tuple[int, int]]:
         if path not in hunks:
-            d = _git(repo_root, "diff", "-U0", "--no-color", "--no-renames", base, head, "--", path)
+            d = _git(repo_root, "--literal-pathspecs", "diff", "-U0", "--no-color", "--no-renames",
+                     base, head, "--", path)
             if d.returncode != 0:
                 raise RuntimeError(f"git diff {path} failed: {(d.stderr.strip().splitlines() or ['?'])[0]}")
             found = []

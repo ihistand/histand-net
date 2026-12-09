@@ -100,6 +100,8 @@ class ErrorEntry:
     touches_line: int = 0  # the last `Touches:` line, `Touches: -` included; 0 when absent
     url: str | None = None  # the trimmed value of the entry's first column-0 `URL:` line; None when it has none
     url_line: int = 0
+    explanation: str | None = None  # FR-254: the trimmed text of the entry's first `Explanation:` line; None when it has none
+    reopened: list[tuple[str, int]] = field(default_factory=list)  # FR-252: (line, line number) of each `Reopened:` line
 
     @property
     def state(self) -> str:
@@ -127,6 +129,8 @@ class Testing:
     levels_line: int = 0
     level_envs: dict[str, str] = field(default_factory=dict)  # level -> Environment cell
     timeouts: dict[str, str] = field(default_factory=dict)  # level -> raw Timeout cell (whitespace removed); only when the column exists
+    one_tests: dict[str, str] = field(default_factory=dict)  # level -> raw One test cell (whitespace removed); only when the column exists
+    one_test_args: dict[str, str] = field(default_factory=dict)  # level -> raw One test argument cell (whitespace removed); only when the column exists
     environments: dict[str, int] = field(default_factory=dict)
     fixtures: dict[str, int] = field(default_factory=dict)
     signoffs: list[Row] = field(default_factory=list)
@@ -308,7 +312,8 @@ _EVIDENCE = re.compile(r"^Evidence:\s*(.*?)\s*$")
 _DIAGNOSIS = re.compile(r"^Diagnosis:\s*(.*?)\s*$")
 _RECURRENCE = re.compile(r"^Recurrence of:\s*(.*?)\s*$")
 _URL = re.compile(r"^URL:(.*)$")
-CLASSES = ("code bug", "spec gap", "invalid requirement", "environment", "standard", "unclassified")
+_EXPLANATION = re.compile(r"^Explanation:(.*)$")
+CLASSES = ("code bug", "spec gap", "invalid requirement", "environment", "standard", "not a defect", "unclassified")
 DRIFT_CHECKS = ("version", "config")
 _TOUCH_ID = re.compile(r"\b(?:UJ|FR|NFR)-\d+\b")
 _SLOT = re.compile(r"^- \*\*([^*]+?)\.\*\*")
@@ -463,6 +468,11 @@ def _errors_ledger(text: str) -> dict[str, ErrorEntry]:
         um = _URL.match(orig) if cur and cur.url is None else None
         if um:  # FR-063: the first column-0 URL: line of the entry, wherever it stands
             cur.url, cur.url_line = um.group(1).strip(), n
+        xm = _EXPLANATION.match(orig) if cur and cur.explanation is None else None
+        if xm:  # FR-254: the first line that starts with Explanation:
+            cur.explanation = xm.group(1).strip()
+        if cur and orig.startswith("Reopened:"):  # FR-252: every line that starts with Reopened:, in file order
+            cur.reopened.append((orig, n))
     for e in ledger.values():
         e.end = e.end or last
     return ledger
@@ -870,6 +880,14 @@ def _fixture(rel: str) -> bool:
     return rel.startswith(FIXTURES_DIR + "/")
 
 
+BRIEFS_DIR = "briefs"  # the requester briefs: read by the seven brief rules alone, never a document (AC-365.2)
+
+
+def in_briefs(rel: str) -> bool:
+    """A path under briefs/, which no rule but the brief rules reads (AC-365.2, AC-365.3)."""
+    return rel.startswith(BRIEFS_DIR + "/")
+
+
 def load(prd_dir: Path) -> Prd:
     prd_dir = Path(prd_dir).resolve()
     # the exact name: on a case-insensitive filesystem `prd.md` also "exists" as PRD.md
@@ -885,7 +903,7 @@ def load(prd_dir: Path) -> Prd:
     docs: dict[str, str] = {}
     for p in sorted(prd_dir.rglob("*.md")):
         rel = p.relative_to(prd_dir).as_posix()
-        if _fixture(rel) or rel == ROOT_README:
+        if _fixture(rel) or rel == ROOT_README or in_briefs(rel):
             continue
         if not p.is_file():
             findings.append(Finding(rel, 0, "sufficiency", "a .md entry that is not a file"))
@@ -978,6 +996,14 @@ def load(prd_dir: Path) -> Prd:
             if ti >= 0:
                 for r in lv.rows:
                     testing.timeouts[r.cells[0].strip("`")] = (r.cells[ti] if ti < len(r.cells) else "").strip()
+            oi = next((i for i, h in enumerate(lv.header) if h.strip().strip("`").strip().lower() == "one test"), -1)
+            if oi >= 0:  # FR-075: the optional One test column, found by its header name as Timeout is
+                for r in lv.rows:
+                    testing.one_tests[r.cells[0].strip("`")] = (r.cells[oi] if oi < len(r.cells) else "").strip()
+            ai = next((i for i, h in enumerate(lv.header) if h.strip().strip("`").strip().lower() == "one test argument"), -1)
+            if ai >= 0:  # FR-353: the optional One test argument column, found by its header name as One test is
+                for r in lv.rows:
+                    testing.one_test_args[r.cells[0].strip("`")] = (r.cells[ai] if ai < len(r.cells) else "").strip()
         testing.environments = _names(_table_under(tsecs, "Environments"))
         testing.fixtures = _names(_table_under(tsecs, "Fixtures"))
         so = _table_under(tsecs, "Sign-offs")
