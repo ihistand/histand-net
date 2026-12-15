@@ -729,6 +729,7 @@ def test_T018_2_ivan_projects():
         {"icon": "/icons/checklists.png", "link": {"text": "Checklists.io", "href": "https://checklists.io"}, "desc-not-empty": True},
         {"icon": "/icons/listanvil.png", "link": {"text": "ListAnvil", "href": "https://listanvil.com"}, "desc-not-empty": True},
         {"icon": "/icons/graver.png", "link": {"text": "Graver", "href": "https://graver.dev"}, "desc-not-empty": True},
+        {"icon": "/icons/prdanvil.svg", "link": {"text": "PRDAnvil", "href": "https://prdanvil.com"}, "desc-not-empty": True},
         {"icon": "/icons/claude-skills.png", "link": {"text": "Claude Skills", "href": "https://github.com/ihistand/claude-skills"}, "desc-not-empty": True},
     ], every_icon=ICON_ATTRS)
 

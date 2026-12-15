@@ -40,6 +40,7 @@ SITES = {
     "checklists": "https://checklists.io/",
     "listanvil": "https://listanvil.com/",
     "graver": "https://graver.dev/",
+    "prdanvil": "https://prdanvil.com/",
     "claude-skills": "https://github.com/",
     "acuantia": "https://acuantia.com/",
     "rotoplas": "https://rotoplas.com/",
