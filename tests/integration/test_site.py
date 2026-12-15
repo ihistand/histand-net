@@ -763,6 +763,20 @@ def test_T018_5_ivan_contact_links():
     ]
 
 
+def test_T018_6_ivan_quote_after_lede():
+    """@prd T-018.6"""
+    page = Page("ivan.html")
+    lede = page.first("p", lambda e: "lede" in e.classes())
+    assert lede is not None, "no p element with class lede"
+    siblings = [c for c in lede.parent.children if isinstance(c, Element)]
+    at = next(i for i, e in enumerate(siblings) if e is lede)
+    assert at + 1 < len(siblings), "no element follows the lede under the same parent"
+    quote = siblings[at + 1]
+    assert quote.tag == "p"
+    assert "quote" in quote.classes()
+    assert quote.text() == "“Always remember: No matter where you go, there you are.” — Buckaroo Banzai"
+
+
 ICON_LINKS = [
     {"rel": "icon", "href": "/favicon.ico", "sizes": "32x32"},
     {"rel": "icon", "type": "image/svg+xml", "href-begins": "data:image/svg+xml,"},
