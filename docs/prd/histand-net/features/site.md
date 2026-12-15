@@ -380,7 +380,7 @@ Tests: T-017.1 [integration], T-017.2 [integration], T-017.3 [integration], T-01
 Traces: `pages:ivan`; commits 9ad46dc, b408abb; E-004
 
 ### FR-018 Show projects, work, the family page and contact links on the name card
-Status: verified
+Status: live (since 2.1.0)
 Source: ivan.html:248 @2adec80
   ivan.html:249 @2adec80, ivan.html:252 @2adec80, ivan.html:254 @2adec80, ivan.html:263 @2adec80,
   ivan.html:265 @2adec80, ivan.html:269 @2adec80, ivan.html:271 @2adec80, ivan.html:274 @2adec80,
