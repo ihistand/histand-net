@@ -380,7 +380,7 @@ Tests: T-017.1 [integration], T-017.2 [integration], T-017.3 [integration], T-01
 Traces: `pages:ivan`; commits 9ad46dc, b408abb; E-004
 
 ### FR-018 Show projects, work, the family page and contact links on the name card
-Status: live (since 2.0.0)
+Status: approved
 Source: ivan.html:246 @6d67871
   ivan.html:247 @6d67871, ivan.html:249 @6d67871, ivan.html:251 @6d67871, ivan.html:260 @cf24e33,
   ivan.html:262 @cf24e33, ivan.html:266 @cf24e33, ivan.html:268 @cf24e33, ivan.html:271 @cf24e33,
@@ -410,12 +410,16 @@ Acceptance (EARS):
   "ihistand@acuantia.com" to `mailto:ihistand@acuantia.com`, "github.com/ihistand" to
   `https://github.com/ihistand`, and "linkedin.com/in/ihistand" to
   `https://www.linkedin.com/in/ihistand/`.
+- AC-018.6 The name card shall hold, as the next element after the `p` element with class `lede`
+  (AC-018.1), a `p` element with class `quote` reading “Always remember: No matter where you go,
+  there you are.” — Buckaroo Banzai (the quotation marks around the sentence, U+201C and U+201D,
+  and the em dash, U+2014, are part of the text).
 Errors: -
 Edge cases: each list item is an `li` holding a `span` with class `head`, which holds the icon
   and the link, then the `span` with class `desc` (ivan.html:251-267); each Projects description,
   the "Claude Skills" entry's included, is current as written: the owner confirmed it intended
   2026-11-16 (Q-03) → AC-018.2
-Tests: T-018.1 [integration], T-018.2 [integration], T-018.3 [integration], T-018.4 [integration], T-018.5 [integration]  (test-cases/site.yaml)
+Tests: T-018.1 [integration], T-018.2 [integration], T-018.3 [integration], T-018.4 [integration], T-018.5 [integration], T-018.6 [integration]  (test-cases/site.yaml)
 Traces: `pages:ivan`; the icon files belong to area `icons`
 
 ### FR-019 Link the favicon, touch icon and manifest from both pages

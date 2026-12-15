@@ -850,6 +850,21 @@ T-018.5:
     effects: []
     errors: []
     leaks: none
+T-018.6:
+  ac: AC-018.6
+  level: integration
+  target: pages:ivan
+  environment: local
+  identity: none
+  preconditions: []
+  refs: [testing.md#Harness]
+  input: {files: [ivan.html]}
+  expect:
+    output:
+      after-lede: {tag: p, class: quote, text: "“Always remember: No matter where you go, there you are.” — Buckaroo Banzai"}
+    effects: []
+    errors: []
+    leaks: none
 T-019.1:
   ac: AC-019.1
   level: integration
