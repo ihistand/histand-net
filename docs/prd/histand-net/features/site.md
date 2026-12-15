@@ -380,11 +380,11 @@ Tests: T-017.1 [integration], T-017.2 [integration], T-017.3 [integration], T-01
 Traces: `pages:ivan`; commits 9ad46dc, b408abb; E-004
 
 ### FR-018 Show projects, work, the family page and contact links on the name card
-Status: approved
+Status: verified
 Source: ivan.html:246 @6d67871
-  ivan.html:247 @6d67871, ivan.html:249 @6d67871, ivan.html:251 @6d67871, ivan.html:259 @6d67871,
-  ivan.html:261 @6d67871, ivan.html:265 @6d67871, ivan.html:267 @6d67871, ivan.html:270 @6d67871,
-  ivan.html:271 @6d67871
+  ivan.html:247 @6d67871, ivan.html:249 @6d67871, ivan.html:251 @6d67871, ivan.html:260 @cf24e33,
+  ivan.html:262 @cf24e33, ivan.html:266 @cf24e33, ivan.html:268 @cf24e33, ivan.html:271 @cf24e33,
+  ivan.html:272 @cf24e33
 Acceptance (EARS):
 - AC-018.1 The name card shall hold one `h1` element, reading "Ivan Histand"; a `p` element with
   class `lede` reading "Data engineering, and tools for the people who do it."; and four `h2`
