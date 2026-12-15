@@ -24,4 +24,4 @@
 
 | Environment | PRD version | Commit | Date | Run |
 |---|---|---|---|---|
-| production | 2.0.0 | a3a3c0c | 2026-12-15 | 20261215T192502Z-all |
+| production | 2.1.0 | 2e07714 | 2026-12-15 | 20261215T202950Z-all |

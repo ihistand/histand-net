@@ -153,7 +153,7 @@ dark through `prefers-color-scheme`. The icons and the share images are areas `i
 | FR-015 | Identify the name card in its head | live | features/site.md | 1.0.0 |
 | FR-016 | Give the name card its share card | live | features/site.md | 1.0.0 |
 | FR-017 | Describe the name card's subject as a schema.org Person | approved | features/site.md |  |
-| FR-018 | Show projects, work, the family page and contact links on the name card | verified | features/site.md |  |
+| FR-018 | Show projects, work, the family page and contact links on the name card | live | features/site.md | 2.1.0 |
 | FR-019 | Link the favicon, touch icon and manifest from both pages | live | features/site.md | 1.0.0 |
 | FR-020 | Load nothing from another host and run no script | live | features/site.md | 1.0.0 |
 | FR-021 | Follow the reader's light or dark scheme | live | features/site.md | 1.0.0 |
