@@ -19,3 +19,9 @@
 ## Secrets
 
 - None in the repository: the site reads no secret, and Vercel's connection to the repository holds the deploy access.
+
+## Deployed
+
+| Environment | PRD version | Commit | Date | Run |
+|---|---|---|---|---|
+| production | 2.0.0 | a3a3c0c | 2026-12-15 | 20261215T192502Z-all |
