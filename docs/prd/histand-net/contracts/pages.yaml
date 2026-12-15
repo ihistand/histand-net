@@ -40,6 +40,7 @@ ivan:
     - "https://checklists.io"
     - "https://listanvil.com"
     - "https://graver.dev"
+    - "https://prdanvil.com"
     - "https://github.com/ihistand/claude-skills"
     - "https://acuantia.com"
     - "https://rotoplas.com"
@@ -50,7 +51,7 @@ ivan:
     - "https://www.linkedin.com/in/ihistand/"
   holds:
     - "The h1 Ivan Histand, then the h2 headings Projects, Work, Elsewhere and Contact"
-    - "Six project entries, each with a local 18 by 18 icon, a link and a description"
+    - "Seven project entries, each with a local 18 by 18 icon, a link and a description"
     - "A link back to the family page at https://histand.net/"
     - "One JSON-LD Person whose job title, employer, parent company and email address are also visible text of the page"
     - "No script that runs, and nothing loaded from another host"

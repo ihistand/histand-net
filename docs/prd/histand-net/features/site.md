@@ -380,7 +380,7 @@ Tests: T-017.1 [integration], T-017.2 [integration], T-017.3 [integration], T-01
 Traces: `pages:ivan`; commits 9ad46dc, b408abb; E-004
 
 ### FR-018 Show projects, work, the family page and contact links on the name card
-Status: live (since 1.0.0)
+Status: approved
 Source: ivan.html:246 @6d67871
   ivan.html:247 @6d67871, ivan.html:249 @6d67871, ivan.html:251 @6d67871, ivan.html:259 @6d67871,
   ivan.html:261 @6d67871, ivan.html:265 @6d67871, ivan.html:267 @6d67871, ivan.html:270 @6d67871,
@@ -390,12 +390,13 @@ Acceptance (EARS):
   class `lede` reading "Data engineering, and tools for the people who do it."; and four `h2`
   elements, reading, in document order, "Projects", "Work", "Elsewhere" and "Contact".
 - AC-018.2 The name card's Projects list (the first `ul` element after the `h2` "Projects") shall
-  hold six `li` items, in this order, each with an icon (an `img` element with `alt=""`, `width`
+  hold seven `li` items, in this order, each with an icon (an `img` element with `alt=""`, `width`
   "18" and `height` "18"), a link and a description (a `span` element with class `desc`) that is
   not empty: "SQLAnvil" to `https://sqlanvil.com` with icon `/icons/sqlanvil.svg`, "Incise" to
   `https://incise.dev` with `/icons/incise.png`, "Checklists.io" to `https://checklists.io` with
   `/icons/checklists.png`, "ListAnvil" to `https://listanvil.com` with `/icons/listanvil.png`,
-  "Graver" to `https://graver.dev` with `/icons/graver.png`, and "Claude Skills" to
+  "Graver" to `https://graver.dev` with `/icons/graver.png`, "PRDAnvil" to
+  `https://prdanvil.com` with `/icons/prdanvil.svg`, and "Claude Skills" to
   `https://github.com/ihistand/claude-skills` with `/icons/claude-skills.png`.
 - AC-018.3 The name card's Work list (the first `ul` element after the `h2` "Work") shall hold two
   `li` items, in this order, each with an icon, a link and a description that is not empty, as in
