@@ -29,6 +29,16 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: "sh .prd-toolkit/prd trace docs/prd/histand-net --range ${{ github.event.pull_request.base.sha }}..HEAD"
 
+  prd-check:
+    if: "github.event_name == 'pull_request'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - run: "sh .prd-toolkit/prd change check docs/prd/histand-net ${{ github.event.pull_request.base.sha }}..HEAD"
+
   test-integration:
     if: "github.event_name == 'pull_request'"
     runs-on: ubuntu-latest
