@@ -57,6 +57,8 @@ def _build() -> argparse.ArgumentParser:
     rec.add_argument("--base", required=True, help="the git ref the PRD folder is compared with")
     rec.add_argument("--bump", required=True, choices=change.RECORD_LEVELS, help="the version level")
     rec.add_argument("--change", required=True, help="the changelog text")
+    rec.add_argument("--renumbered", action="append", default=[], metavar="<old>=<new>",
+                     help="a block this change renumbered from <old> to <new>, noted in the row's IDs cell; repeatable")
     _flags(rec, leaf=True)
     pck = sub.add_parser("pack", help="move every line naming a pack to a new version and record it as a patch")
     pck.add_argument("prd_dir")
@@ -72,7 +74,7 @@ def _build() -> argparse.ArgumentParser:
     app.add_argument("--dry-run", required=True, help="the dry-run record for the §14 row")
     app.add_argument("--refs", help="the trailer's IDs, for an E-nnn change")
     _flags(app, leaf=True)
-    lnd = sub.add_parser("land", help="merge main and write the version of each of the branch's own changelog rows")
+    lnd = sub.add_parser("land", help="merge the trunk and write the version of each of the branch's own changelog rows")
     lnd.add_argument("prd_dir")
     _flags(lnd, leaf=True)
     chk = sub.add_parser("check", help="check a range of a format-2 PRD before it merges")
@@ -81,6 +83,8 @@ def _build() -> argparse.ArgumentParser:
     _flags(chk, leaf=True)
     mig = sub.add_parser("migrate", help="move a format-1 PRD to format 2")
     mig.add_argument("prd_dir")
+    mig.add_argument("--trunk", metavar="<branch>",
+                     help="the branch the PRD's changes merge into, written as the frontmatter line trunk: <branch>")
     _flags(mig, leaf=True)
     return parser
 
@@ -115,12 +119,15 @@ def _cmd_digest(prd: model.Prd, args) -> tuple[str, dict]:
 def _cmd_bump(prd: model.Prd, args) -> tuple[str, dict]:
     result = change.bump(change.repo_root(prd.root), prd.root, args.base)
     lines = [f"{i.level} {i.id} {i.file}:{i.line} {i.reason}\n" for i in result.items]
-    payload = {"level": result.level, "items": [dataclasses.asdict(i) for i in result.items]}
+    lines += [f"revised-status {r.id} {r.file}:{r.line} revised and still {r.status}; set its Status: to approved\n" for r in result.revised]
+    payload = {"level": result.level, "items": [dataclasses.asdict(i) for i in result.items],
+               "revised": [dataclasses.asdict(r) for r in result.revised]}
     return "".join(lines) + f"level {result.level}\n", payload
 
 
 def _cmd_record(prd: model.Prd, args) -> tuple[str, dict]:
-    done = change.record(change.repo_root(prd.root), prd.root, args.base, args.bump, args.change, datetime.date.today().isoformat())
+    pairs = [change.renumbered_pair(v) for v in args.renumbered]  # AC-561.3: a usage error before anything is read
+    done = change.record(change.repo_root(prd.root), prd.root, args.base, args.bump, args.change, datetime.date.today().isoformat(), pairs)
     return done.lines(), done.payload()
 
 
@@ -159,7 +166,7 @@ def _cmd_check(prd: model.Prd, args) -> tuple[str, dict, int]:
 
 
 def _cmd_migrate(prd: model.Prd, args) -> tuple[str, dict]:
-    done = change.migrate(change.repo_root(prd.root), prd.root, datetime.date.today().isoformat())
+    done = change.migrate(change.repo_root(prd.root), prd.root, datetime.date.today().isoformat(), trunk=args.trunk)
     return done.lines(), done.payload()
 
 
