@@ -1,6 +1,6 @@
 ---
 prd: histand-net
-version: 2.1.0
+version: 2.1.1
 format: 2
 status: Approved
 owner: Ivan Histand
@@ -190,4 +190,4 @@ None.
 | 1.0.1 | - | 2026-11-17 | pack static-site 0.1.0 lifted; no dry run (pack lifted) | - |
 | 2.0.0 | - | 2026-12-15 | the name card Projects list gains PRDAnvil, between Graver and Claude Skills; dry run T-018.2, 0 open questions | FR-018, AC-018.2, T-018.2 |
 | 2.1.0 | - | 2026-12-15 | the name card shows the Buckaroo Banzai quote under its tagline; dry run T-018.6, 0 open questions | FR-018, AC-018.6, T-018.6 |
-| (patch) | CH-001 | 2026-12-24 | format: 2 (prd-toolkit 0.8.54); no dry run (format move only) | - |
+| 2.1.1 | CH-001 | 2026-12-24 | format: 2 (prd-toolkit 0.8.54); no dry run (format move only) | - |
