@@ -1,6 +1,6 @@
 ---
 prd: histand-net
-version: 2.1.2
+version: 2.1.4
 format: 2
 status: Approved
 owner: Ivan Histand
@@ -199,5 +199,5 @@ None.
 | 2.1.0 | - | 2026-12-15 | the name card shows the Buckaroo Banzai quote under its tagline; dry run T-018.6, 0 open questions | FR-018, AC-018.6, T-018.6 |
 | 2.1.1 | CH-001 | 2026-12-24 | format: 2 (prd-toolkit 0.8.54); no dry run (format move only) | - |
 | 2.1.2 | CH-002 | 2026-12-31 | section 5 gains its first standards row: the prose of the root pages is checked by Vale with the Google style; no dry run (wording only) | - |
-| (patch) | CH-003 | 2026-12-31 | pack static-site 0.1.0 → 0.2.0; no dry run (pack version only) | - |
-| (patch) | CH-004 | 2026-12-31 | the section 5 prose check runs from the vendored pack static-site, no longer from scripts/prd/vale; no dry run (wording only) | - |
+| 2.1.3 | CH-003 | 2026-12-31 | pack static-site 0.1.0 → 0.2.0; no dry run (pack version only) | - |
+| 2.1.4 | CH-004 | 2026-12-31 | the section 5 prose check runs from the vendored pack static-site, no longer from scripts/prd/vale; no dry run (wording only) | - |
