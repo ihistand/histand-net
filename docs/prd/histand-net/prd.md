@@ -4,7 +4,7 @@ version: 2.1.1
 format: 2
 status: Approved
 owner: Ivan Histand
-updated: 2026-12-24
+updated: 2026-12-31
 ---
 
 <!-- Format: references/prd-format.md, "prd.md sections". -->
@@ -80,7 +80,14 @@ icons, the share images and the scripts that make them are other areas (adoption
 
 ## 5. Standards registry
 
-Not applicable: the repository configures no linter.
+| Object (glob) | Linter command | Rules live in | Applies to | Decision |
+|---|---|---|---|---|
+| `*.html` | `uv run --quiet --script scripts/prd/vale/run_vale.py` | `scripts/prd/vale/vale.ini` | the prose of every page committed at the repository root | enforced |
+
+The prose check is Vale 3.33.2 with the Google style v0.9.0: `run_vale.py` downloads that Vale
+release and checks its SHA-256, and the style is committed in `scripts/prd/vale/styles/`. Only a
+rule at level `error` fails the check; warnings and suggestions are shown. A dash may have a space
+on each side, so `Google.EmDash` is off.
 
 ## 6. Skills registry
 
@@ -191,3 +198,4 @@ None.
 | 2.0.0 | - | 2026-12-15 | the name card Projects list gains PRDAnvil, between Graver and Claude Skills; dry run T-018.2, 0 open questions | FR-018, AC-018.2, T-018.2 |
 | 2.1.0 | - | 2026-12-15 | the name card shows the Buckaroo Banzai quote under its tagline; dry run T-018.6, 0 open questions | FR-018, AC-018.6, T-018.6 |
 | 2.1.1 | CH-001 | 2026-12-24 | format: 2 (prd-toolkit 0.8.54); no dry run (format move only) | - |
+| (patch) | CH-002 | 2026-12-31 | section 5 gains its first standards row: the prose of the root pages is checked by Vale with the Google style; no dry run (wording only) | - |
