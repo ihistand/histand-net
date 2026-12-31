@@ -1,4 +1,4 @@
-# static-site 0.1.0
+# static-site 0.2.0
 
 Static sites: the pages a site serves and the rules its host serves them by.
 
@@ -7,9 +7,9 @@ This prd-toolkit pack was written from two adopted PRDs of this kind:
 - A: `prdanvil-com` 1.0.1, in the `prdanvil_com` repository (`docs/prd/prdanvil-com/`)
 - B: `histand-net` 1.0.0, in the `histand-net` repository (`docs/prd/histand-net/`)
 
-Every item below is one that `prd pack compare` marked `both`: the two PRDs hold it word for word.
+Every item below but the standards row, added in 0.2.0, is one that `prd pack compare` marked `both`: the two PRDs hold it word for word.
 The owner decided each one. Nothing here comes from anywhere but those two PRDs, apart from the
-four header keys: the name and the description (the owner's), `version: 0.1.0`, and the `toolkit`
+four header keys: the name and the description (the owner's), the version (`0.1.0` first), and the `toolkit`
 range of the built-in packs (`>=0.8.0,<0.9`, from prd-toolkit's `packs/service/pack.yaml`).
 
 ## Where each part came from
@@ -75,7 +75,27 @@ pack, so each PRD keeps its own text:
 
 ### Standards
 
-Both PRDs have none, so the pack writes no `standards` key.
+One row, added in 0.2.0. Both PRDs hold it word for word, from the same change in each, approved by
+the owner on 2026-12-31:
+
+| Object | Linter in both PRDs | PRD line |
+|---|---|---|
+| `*.html` | `uv run --quiet --script scripts/prd/vale/run_vale.py` | `prdanvil-com/prd.md` §5 (line 92, version 6.0.3, CH-003); `histand-net/prd.md` §5 (line 85, version 2.1.2, CH-002) |
+
+The check is Vale 3.33.2 with the Google style v0.9.0. `vale/` here is those repositories'
+`scripts/prd/vale/` folder, the same in both (`diff -r` exit 0), copied unchanged except the path in
+the comment of `vale.ini` that says how to run it. It holds:
+
+- `run_vale.py`: downloads the pinned Vale release, checks its SHA-256, keeps it in `~/.cache`, and
+  runs it on the pages it is given
+- `vale.ini`: which rules fail the check, which are only shown, and which are off
+- `styles/Google/`: the style as released, with its MIT licence
+
+The pack's linter names the vendored copy, `.prd-toolkit/packs/static-site/vale/`, not `${PACK}`: prd-toolkit
+reads a standards row only from a PRD's section 5, where `${PACK}` is not expanded. So the row takes
+effect in a site only once it is in that site's section 5.
+
+This row was compared by hand: `prd pack compare` refuses two PRDs that already name this pack.
 
 ### Skills
 
@@ -127,6 +147,6 @@ None of these items is drafted. Each one names the files a person would start fr
    - each PRD's `prd.md` §12 (A line 160, B line 161) and §13 (line 178 in both)
    - each PRD's `contracts/pages.yaml` and `contracts/hosting.yaml`
 3. **Rules for a skill for this kind of site.** No skill is written. Start from:
-   - each PRD's `prd.md` §5 (line 79, which says `None`) and the §6 rows (lines 87 to 90)
+   - each PRD's `prd.md` §5 and §6 rows
    - each PRD's `testing.md` Harness (A lines 12 to 29, B lines 12 to 38)
    - the seven Harness slots each PRD keeps (listed above)

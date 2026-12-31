@@ -29,7 +29,7 @@ updated: 2026-12-31
 - Not applicable: `contracts/data-classification.yaml` — the site stores no data
 - Not applicable: `contracts/dependencies/` — the site calls no external service
 - Not applicable: `contracts/fixtures/` — tests read the committed pages and configuration, not test data
-- Pack: static-site 0.1.0 (prdanvil-packs@prdanvil-packs)
+- Pack: static-site 0.2.0 (prdanvil-packs@prdanvil-packs)
 
 ## 2. Summary & goals
 
@@ -199,3 +199,4 @@ None.
 | 2.1.0 | - | 2026-12-15 | the name card shows the Buckaroo Banzai quote under its tagline; dry run T-018.6, 0 open questions | FR-018, AC-018.6, T-018.6 |
 | 2.1.1 | CH-001 | 2026-12-24 | format: 2 (prd-toolkit 0.8.54); no dry run (format move only) | - |
 | 2.1.2 | CH-002 | 2026-12-31 | section 5 gains its first standards row: the prose of the root pages is checked by Vale with the Google style; no dry run (wording only) | - |
+| (patch) | CH-003 | 2026-12-31 | pack static-site 0.1.0 → 0.2.0; no dry run (pack version only) | - |
