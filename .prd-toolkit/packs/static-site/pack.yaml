@@ -1,5 +1,5 @@
 pack: 'static-site'
-version: '0.1.0'
+version: '0.2.0'
 toolkit: '>=0.8.0,<0.9'
 description: 'Static sites: the pages a site serves and the rules its host serves them by.'
 contract-types:
@@ -19,6 +19,8 @@ harness:
   'Browser identity': 'Not applicable: pages are checked as HTML text, not in a browser.'
   'Leaks': 'The site holds no classified data, so a leak check has nothing to scan; the Levels commands carry `--tb=short`, so a failure report prints no full tracebacks of test values.'
   'Acceptance': 'Not applicable: the PRD has no acceptance level.'
+standards:
+  - {object: '*.html', linter: 'uv run --quiet --script .prd-toolkit/packs/static-site/vale/run_vale.py', rules: '.prd-toolkit/packs/static-site/vale/vale.ini', applies: 'the prose of every page committed at the repository root'}
 skills:
   - {activity: 'plans', skill: 'superpowers:writing-plans'}
   - {activity: 'reviewing a change before merge', skill: 'code-review'}
