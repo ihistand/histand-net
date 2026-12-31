@@ -47,7 +47,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
-      - run: "git ls-files -z --format='./%(path)' -- ':(glob)*.html' ':(exclude).prd-toolkit' | xargs -0 -r uv run --quiet --script scripts/prd/vale/run_vale.py"
+      - run: "git ls-files -z --format='./%(path)' -- ':(glob)*.html' ':(exclude).prd-toolkit' | xargs -0 -r uv run --quiet --script .prd-toolkit/packs/static-site/vale/run_vale.py"
 
   test-integration:
     if: "github.event_name == 'pull_request'"
