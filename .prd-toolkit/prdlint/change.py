@@ -11,7 +11,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import model, snapshot
+from . import model, snapshot, stacks
 from .markdown import sections, tables
 from .deps import require
 from .rules.contracts import custom_types
@@ -190,12 +190,13 @@ BUMP_RULES: tuple[tuple[str, str], ...] = (
     ("a changed test case under a changed AC", "major"),
     ("a new test case under an unchanged AC that cites an open errors.md entry", "patch"),
     ("any other new test case under an unchanged AC", JUDGMENT),
+    ("a test case that applies to its area's main stack neither before nor after the change", "patch"),
     ("a changed version on a `Pack:` or `Target: pack` line, the pack's name and source unchanged", "patch"),
     ("a moved block `Status:` value", "patch"),
     ("any other changed file in the PRD folder", JUDGMENT),
 )
-(_NEW, _NEW_TEST, _GONE, _GONE_ITEM, _AC_TEXT, _PROSE, _CHANGED_UNDER_SAME, _CHANGED_UNDER_CHANGED, _REGRESSION, _OTHER_TEST, _PACK_VERSION,
- _STATUS, _OTHER_FILE) = range(13)
+(_NEW, _NEW_TEST, _GONE, _GONE_ITEM, _AC_TEXT, _PROSE, _CHANGED_UNDER_SAME, _CHANGED_UNDER_CHANGED, _REGRESSION, _OTHER_TEST, _OFF_MAIN,
+ _PACK_VERSION, _STATUS, _OTHER_FILE) = range(14)
 _BASE_FM_DROP = re.compile(r"^(?:version|updated|status):")
 _FIELD = re.compile(r"^([A-Za-z][\w ()/-]*?):")
 _PROSE_FIELDS = ("Flow", "Edge cases")
@@ -440,6 +441,25 @@ class _Diff:
         block = self.block_of_ac.get(_block_id_of_ac(ac_id))
         return block in self.gone or block in self.fresh
 
+    def off_main(self, ac_id: str, before: model.TestCase | None, now: model.TestCase | None) -> bool:
+        """Is a test case of this AC one of AC-259.12: under a block that is in both PRDs, and applying to that block's
+        main stack neither in `old` (`before`, None when `old` holds no such case) nor in `new` (`now`, likewise)?"""
+        block = self.block_of_ac.get(_block_id_of_ac(ac_id))
+        if block not in self.old_blocks or block not in self.new_blocks:
+            return False
+        return not (_on_main(self.old, self.old_blocks[block], before) or _on_main(self.new, self.new_blocks[block], now))
+
+
+def _on_main(prd: model.Prd, block: model.ReqBlock, case: model.TestCase | None) -> bool:
+    """Does the test case apply to its block's main stack in this PRD (AC-259.12): does the PRD hold the case, and
+    either give the block's area no main stack (FR-570) or hold the case with no `stacks` key, with a value that is no
+    list, or with a list that holds the name of that main stack?"""
+    if case is None:
+        return False
+    main = stacks.main_stack(prd, stacks.area_of(block))
+    named = case.data.get("stacks")
+    return main is None or not isinstance(named, list) or main in named
+
 
 _TEST_REF = re.compile(r"T-\d+\.\d+\s*\[[^\]]+\]")
 
@@ -548,7 +568,12 @@ def _diff_cases(d: _Diff) -> None:
             continue
         st = d.ac_state.get(ac, "unchanged")
         before = old_cases.get(tc.id)
-        if before is None or _case_json(tc) != _case_json(before):
+        differs = before is None or _case_json(tc) != _case_json(before)
+        if differs and not (before is None and st == "new") and d.off_main(ac, before, tc):
+            # AC-259.12: in place of the item of AC-259.4 or AC-259.5, and it revises no block
+            d.add(_OFF_MAIN, tc.id, tc.file, tc.line, "added" if before is None else "changed")
+            continue
+        if differs:
             d.revise(d.block_of_ac.get(_block_id_of_ac(ac)))
         if before is None:
             if st == "new":
@@ -563,6 +588,9 @@ def _diff_cases(d: _Diff) -> None:
         if tid in new_ids:
             continue
         if not d.covered(_owner_ac(tc)):
+            if d.off_main(_owner_ac(tc), tc, None):  # AC-259.12: in place of the item of AC-259.9
+                d.add(_OFF_MAIN, tid, tc.file, tc.line, "removed")
+                continue
             d.revise(d.block_of_ac.get(_block_id_of_ac(_owner_ac(tc))))
             d.add(_OTHER_FILE, tid, tc.file, tc.line, "removed")
         elif d.block_of_ac.get(_block_id_of_ac(_owner_ac(tc))) in d.gone:
@@ -1131,15 +1159,15 @@ def prd_format(prd: model.Prd) -> str:
 
 
 def format_2(prd: model.Prd) -> bool:
-    """Is the PRD folder a format-2 PRD (`format: 2` in prd.md's frontmatter)?"""
-    return prd.frontmatter.get("format") == "2"
+    """Is the PRD folder a format-2 PRD (`format: 2` or `format: 3` in prd.md's frontmatter, AC-568.1)?"""
+    return model.format_at_least_2(prd.frontmatter)
 
 
 def check_next_format(prd: model.Prd) -> None:
-    """Refuse `ids next` on a PRD whose format is neither 1 nor 2 (AC-509.7)."""
+    """Refuse `ids next` on a PRD whose format is none of 1, 2 and 3 (AC-509.7)."""
     n = prd_format(prd)
-    if n not in ("1", "2"):
-        raise ChangeError(f"ids next reads formats 1 and 2; {Path(prd.root).resolve().name} is format {n}")
+    if n != "1" and not format_2(prd):
+        raise ChangeError(f"ids next reads formats 1, 2 and 3; {Path(prd.root).resolve().name} is format {n}")
 
 
 def _put(numbers: dict, key, n: int, kind: str) -> None:
@@ -1542,7 +1570,7 @@ class _Log:
         fm = frontmatter(text)[0]
         t = _table_of(text, 14)
         header = t.header if t else []
-        return cls(t.rows if t else [], header, log_columns(header, fm.get("format") == "2"), fm, t)
+        return cls(t.rows if t else [], header, log_columns(header, model.format_at_least_2(fm)), fm, t)
 
     def has_change_no(self) -> bool:
         return CHANGE_NO in [h.strip() for h in self.header]
@@ -1964,8 +1992,8 @@ def check(repo_root: Path, prd_root: Path, span: str) -> list[CheckFinding]:
     (base_ref, head_ref), (base_sha, head_sha) = parts, shas
     base_text, head_text = _show(repo, base_sha, md_rel), _show(repo, head_sha, md_rel)
     head_fm = frontmatter(head_text)[0]
-    fmt = head_fm.get("format") or "1"
-    if fmt != "2":
+    if not model.format_at_least_2(head_fm):
+        fmt = head_fm.get("format") or "1"
         raise ChangeError(f"check needs a format-2 PRD; {prd_root.name} is format {fmt} at {head_ref}")
     ledger = _check_ledger(repo, prd_root.name, trunk_of(head_fm))  # the trunk <head>'s prd.md names (AC-516.7)
     base, head = _Log.of(base_text), _Log.of(head_text)
@@ -2095,7 +2123,7 @@ def migrate(repo_root: Path, prd_root: Path, today: str, release: str | None = N
         raise UsageError(f"migrate: --trunk {trunk} is not a branch a PRD can name as its trunk")  # AC-517.6
     prd = model.load(prd_root)
     name, n = prd_root.name, prd_format(prd)
-    if n == "2":
+    if format_2(prd) and n != "3":  # a format-3 PRD is not one that is already format 2 (AC-568.2)
         raise ChangeError(f"{name} is already format 2")
     if n != "1":
         raise ChangeError(f"migrate moves a format-1 PRD; {name} is format {n}")
